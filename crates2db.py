@@ -1,6 +1,6 @@
 """Convert crates.csv from a crates.io DB dump into a SQLite database.
 
-Usage: python csv2sqlite.py <path-to-data-dir> <output.db>
+Usage: python crates2db.py <path-to-data-dir> <output.db>
 
 The data dir is expected to contain data/crates.csv (i.e. the extracted
 top-level directory from db-dump.tar.gz).
@@ -27,7 +27,7 @@ COLUMNS = [
     "trustpub_only",
 ]
 
-CREATE_TABLE = f"""
+CREATE_TABLE = """
 CREATE TABLE IF NOT EXISTS crates (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
