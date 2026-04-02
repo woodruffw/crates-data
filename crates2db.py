@@ -11,8 +11,7 @@ import sqlite3
 import sys
 from pathlib import Path
 
-# Columns to import. We intentionally skip `readme` since it's huge
-# and not useful for lightweight queries.
+# Columns to import from the upstream CSV.
 COLUMNS = [
     "id",
     "name",
@@ -26,6 +25,13 @@ COLUMNS = [
     "updated_at",
     "trustpub_only",
 ]
+
+# Columns we know about but intentionally skip (e.g. too large).
+SKIP_COLUMNS = [
+    "readme",
+]
+
+KNOWN_COLUMNS = COLUMNS + SKIP_COLUMNS
 
 CREATE_TABLE = """
 CREATE TABLE IF NOT EXISTS crates (
@@ -55,6 +61,27 @@ def convert(csv_path: Path, db_path: Path) -> None:
 
     with open(csv_path, newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
+
+        actual = set(reader.fieldnames or [])
+        known = set(KNOWN_COLUMNS)
+        missing = known - actual
+        unexpected = actual - known
+        if missing or unexpected:
+            parts = []
+            if missing:
+                parts.append(f"  missing columns:    {', '.join(sorted(missing))}")
+            if unexpected:
+                parts.append(f"  unexpected columns: {', '.join(sorted(unexpected))}")
+            print(
+                "error: crates.csv schema mismatch\n"
+                + "\n".join(parts)
+                + f"\n  expected: {sorted(known)}\n"
+                f"  actual:   {sorted(actual)}\n"
+                f"The upstream dump schema may have changed.",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+
         batch = []
         for row in reader:
             values = []
