@@ -1,0 +1,42 @@
+name: Update crates DB
+
+on:
+  schedule:
+    # Run daily at 06:00 UTC (after the dump is typically ready)
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Download DB dump
+        run: |
+          curl -sSfL https://static.crates.io/db-dump.tar.gz -o db-dump.tar.gz
+
+      - name: Extract dump
+        run: |
+          mkdir dump
+          tar xzf db-dump.tar.gz -C dump --strip-components=1
+
+      - name: Build SQLite DB
+        run: |
+          python crates2db.py dump crates.db
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="$(date -u +%Y-%m-%d)"
+          gh release create "${tag}" \
+            --title "${tag}" \
+            --notes "Daily crates.io SQLite snapshot for ${tag}." \
+            crates.db \
+            || echo "Release ${tag} already exists, skipping."
